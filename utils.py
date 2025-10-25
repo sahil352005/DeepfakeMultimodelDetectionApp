@@ -10,6 +10,13 @@ from datetime import datetime
 import cv2
 import librosa
 from pathlib import Path
+from improved_video_processor import ImprovedVideoProcessor
+from robust_audio_processor import RobustAudioProcessor
+from robust_frame_processor import RobustFrameProcessor
+from comprehensive_explainability import create_comprehensive_explainability_tools
+from fast_working_app import create_fast_explainability_tools
+from final_working_app import create_working_explainability_tools
+from targeted_explainability import create_targeted_explainability_tools
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -259,7 +266,18 @@ class InferenceEngine:
     
     def __init__(self, model_manager: ModelManager):
         self.model_manager = model_manager
-        self.video_processor = VideoProcessor()
+        self.video_processor = ImprovedVideoProcessor(
+            target_size=(224, 224),
+            max_frames=300,
+            preserve_aspect_ratio=True
+        )
+        self.audio_processor = RobustAudioProcessor()
+        self.frame_processor = RobustFrameProcessor(
+            target_size=(224, 224),
+            max_frames=300,
+            preserve_aspect_ratio=True,
+            efficient_sampling=True
+        )
     
     def predict_video(self, video_path: str, 
                       generate_explanations: bool = True,
@@ -279,25 +297,15 @@ class InferenceEngine:
         """
         logger.info(f"Predicting deepfake for video: {video_path}")
         
-        # Process video
-        video_data = self.video_processor.process_video(video_path)
+        # Process video with robust components
+        logger.info("Processing video frames...")
+        frame_result = self.frame_processor.process_video_frames(video_path)
+        frames_tensor = frame_result['frames_tensor']
         
-        # Convert to tensors with proper shapes
-        frames_tensor = torch.FloatTensor(video_data['frames']).permute(0, 3, 1, 2).unsqueeze(0) / 255.0
-        
-        # Ensure mel spectrogram has correct shape (batch_size, mel_bins, time_frames)
-        mel_spec = video_data['mel_spectrogram']
-        if len(mel_spec.shape) == 2:
-            mel_spec_tensor = torch.FloatTensor(mel_spec).unsqueeze(0)
-        else:
-            mel_spec_tensor = torch.FloatTensor(mel_spec)
-        
-        # Ensure MFCC has correct shape (batch_size, n_mfcc, time_frames)
-        mfcc = video_data['mfcc']
-        if len(mfcc.shape) == 2:
-            mfcc_tensor = torch.FloatTensor(mfcc).unsqueeze(0)
-        else:
-            mfcc_tensor = torch.FloatTensor(mfcc)
+        logger.info("Processing audio...")
+        audio_result = self.audio_processor.process_audio_complete(video_path)
+        mel_spec_tensor = torch.FloatTensor(audio_result['mel_spectrogram']).unsqueeze(0)
+        mfcc_tensor = torch.FloatTensor(audio_result['mfcc']).unsqueeze(0)
         
         # Move to device
         frames_tensor = frames_tensor.to(self.model_manager.device)
@@ -329,20 +337,32 @@ class InferenceEngine:
         # Generate explanations if requested
         if generate_explanations:
             try:
-                from ultra_simple_explainability import create_ultra_simple_explainability_tools
-                explainer = create_ultra_simple_explainability_tools(multimodal_model)
+                logger.info("Generating targeted explanations...")
+                explainer = create_targeted_explainability_tools(multimodal_model)
                 
                 explanation_dir = output_dir if save_explanations else None
-                explanations = explainer.explain_prediction(
-                    frames_tensor, mel_spec_tensor, mfcc_tensor,
-                    save_dir=explanation_dir
+                explanations = explainer.explain_prediction_targeted(
+                    video_path, save_dir=explanation_dir
                 )
                 
                 results['explanations'] = explanations
                 
+                # Cleanup
+                explainer.cleanup()
+                
             except Exception as e:
-                logger.warning(f"Failed to generate explanations: {e}")
-                results['explanations'] = None
+                logger.warning(f"Failed to generate targeted explanations: {e}")
+                # Fallback to working explanations
+                try:
+                    explainer = create_working_explainability_tools(multimodal_model)
+                    explanations = explainer.explain_prediction(
+                        video_path, save_dir=explanation_dir
+                    )
+                    results['explanations'] = explanations
+                    explainer.cleanup()
+                except Exception as e2:
+                    logger.warning(f"All explanation methods failed: {e2}")
+                    results['explanations'] = None
         
         # Save results if requested
         if save_explanations and output_dir:
@@ -375,11 +395,12 @@ class InferenceEngine:
                 if 'visual' in value and value['visual'] is not None:
                     # Convert numpy arrays to lists
                     clean_visual = {}
-                    for frame_idx, heatmap in value['visual'].items():
-                        if isinstance(heatmap, np.ndarray):
-                            clean_visual[str(frame_idx)] = heatmap.tolist()
-                        else:
-                            clean_visual[str(frame_idx)] = heatmap
+                    if 'heatmaps' in value['visual']:
+                        for frame_idx, heatmap in value['visual']['heatmaps'].items():
+                            if isinstance(heatmap, np.ndarray):
+                                clean_visual[str(frame_idx)] = heatmap.tolist()
+                            else:
+                                clean_visual[str(frame_idx)] = heatmap
                     clean_explanations['visual'] = clean_visual
                 
                 if 'audio' in value and value['audio'] is not None:
@@ -388,6 +409,8 @@ class InferenceEngine:
                     for audio_key, audio_value in value['audio'].items():
                         if isinstance(audio_value, np.ndarray):
                             clean_audio[audio_key] = audio_value.tolist()
+                        elif isinstance(audio_value, dict):
+                            clean_audio[audio_key] = self._clean_dict_for_json(audio_value)
                         else:
                             clean_audio[audio_key] = audio_value
                     clean_explanations['audio'] = clean_audio
@@ -404,6 +427,18 @@ class InferenceEngine:
                 clean_results[key] = value
         
         return clean_results
+    
+    def _clean_dict_for_json(self, data: Dict[str, Any]) -> Dict[str, Any]:
+        """Clean dictionary for JSON serialization"""
+        clean_data = {}
+        for key, value in data.items():
+            if isinstance(value, np.ndarray):
+                clean_data[key] = value.tolist()
+            elif isinstance(value, dict):
+                clean_data[key] = self._clean_dict_for_json(value)
+            else:
+                clean_data[key] = value
+        return clean_data
 
 class ConfigManager:
     """Manages configuration files"""

@@ -9,12 +9,19 @@ A comprehensive deepfake detection system that combines visual and audio analysi
   - EfficientNetV4 for visual deepfake detection
   - VGGish for audio deepfake detection
   - Transformer-based fusion for multimodal integration
+- **Intelligent Video Processing**: 
+  - Automatic handling of various video resolutions
+  - Aspect ratio preservation with smart resizing
+  - Optimized frame sampling for different video lengths
+  - Support for multiple video formats (MP4, AVI, MOV, MKV, WebM, FLV)
 - **Explainability**: 
   - GradCAM++ for visual artifact visualization
   - LIME for audio feature importance analysis
+  - Ultra-simple explainability for robust operation
 - **Multiple Interfaces**: Web application and command-line interface
 - **Real-time Processing**: Fast inference with progress tracking
 - **Batch Processing**: Analyze multiple videos simultaneously
+- **Robust Error Handling**: Graceful fallbacks and comprehensive error management
 
 ## 🚀 Quick Start
 
@@ -82,18 +89,24 @@ python cli.py predict video.mp4 --config custom_config.json --output-dir results
 
 ```
 deepfakemultimodel/
-├── data_preprocessing.py      # Video and audio preprocessing
-├── visual_model.py           # EfficientNetV4 visual model
-├── audio_model.py           # VGGish audio model
-├── transformer_fusion.py    # Multimodal fusion mechanism
-├── explainability.py        # GradCAM++ and LIME implementations
-├── utils.py                 # Utility functions and model management
-├── main_app.py             # Streamlit web application
-├── cli.py                  # Command-line interface
-├── config.json             # Configuration file
-├── requirements.txt        # Python dependencies
-├── setup_environment.py   # Environment setup script
-└── README.md              # This file
+├── data_preprocessing.py           # Video and audio preprocessing
+├── improved_video_processor.py    # Enhanced video processing with smart resizing
+├── visual_model.py                # EfficientNetV4 visual model
+├── audio_model.py                # VGGish audio model
+├── transformer_fusion.py         # Multimodal fusion mechanism
+├── explainability.py             # GradCAM++ and LIME implementations
+├── ultra_simple_explainability.py # Robust explainability fallback
+├── simple_explainability.py      # Simplified explainability implementation
+├── utils.py                      # Utility functions and model management
+├── main_app.py                   # Streamlit web application
+├── cli.py                        # Command-line interface
+├── config.json                   # Configuration file
+├── requirements.txt              # Python dependencies
+├── setup_environment.py         # Environment setup script
+├── test_*.py                     # Various test scripts
+├── demo.py                       # Demo script
+├── fix_dependencies.py          # Dependency management
+└── README.md                    # This file
 ```
 
 ## 🧠 Model Architecture
@@ -118,15 +131,23 @@ deepfakemultimodel/
 
 ## 🔍 Explainability Features
 
-### GradCAM++
-- **Visual Heatmaps**: Shows which regions contribute to deepfake detection
+### Visual Explainability
+- **GradCAM++**: Shows which regions contribute to deepfake detection
 - **Frame-level Analysis**: Analyzes individual video frames
 - **Artifact Visualization**: Highlights potential manipulation areas
+- **Robust Fallbacks**: Ultra-simple explainability when advanced methods fail
 
-### LIME
-- **Audio Feature Importance**: Identifies important audio features
+### Audio Explainability
+- **LIME**: Identifies important audio features
 - **Mel Spectrogram Analysis**: Shows frequency-time importance
 - **MFCC Analysis**: Analyzes cepstral feature contributions
+- **Statistical Analysis**: Feature importance based on variance and statistics
+
+### Smart Video Processing
+- **Automatic Resizing**: Handles videos of any resolution
+- **Aspect Ratio Preservation**: Maintains original proportions
+- **Intelligent Sampling**: Optimizes frame selection for different video lengths
+- **Format Support**: Works with MP4, AVI, MOV, MKV, WebM, FLV
 
 ## 📊 Usage Examples
 
@@ -150,6 +171,11 @@ python cli.py batch ./video_dataset/ --output-dir batch_results
 
 # Skip explanations for faster processing
 python cli.py predict sample_video.mp4 --no-explanations
+
+# Test with different video formats
+python cli.py predict video.avi --output-dir results
+python cli.py predict video.mov --output-dir results
+python cli.py predict video.mkv --output-dir results
 ```
 
 ## ⚙️ Configuration Options
@@ -161,8 +187,10 @@ python cli.py predict sample_video.mp4 --no-explanations
 
 ### Processing Settings
 - `max_frames`: Maximum number of frames to process (default: 300)
-- `frame_size`: Frame dimensions (default: [224, 224])
+- `frame_size`: Target frame dimensions (default: [224, 224])
+- `preserve_aspect_ratio`: Maintain original aspect ratio (default: true)
 - `audio_sample_rate`: Audio sampling rate (default: 16000)
+- `video_formats`: Supported video formats (MP4, AVI, MOV, MKV, WebM, FLV)
 
 ### Inference Settings
 - `batch_size`: Batch size for processing (default: 1)
@@ -198,6 +226,27 @@ explanations = explainer.explain_prediction(
 )
 ```
 
+## 🎥 Video Processing Features
+
+### Intelligent Resizing
+The application automatically handles videos of any resolution:
+- **Aspect Ratio Preservation**: Maintains original proportions when resizing
+- **Smart Padding**: Adds black bars to maintain aspect ratio
+- **Multiple Resize Methods**: Direct resize or aspect-ratio preserving resize
+- **Format Support**: Works with MP4, AVI, MOV, MKV, WebM, FLV
+
+### Frame Sampling
+- **Adaptive Sampling**: Automatically adjusts frame selection based on video length
+- **Even Distribution**: Samples frames evenly across the video duration
+- **Configurable Limits**: Set maximum frames to process (default: 300)
+- **Efficient Processing**: Only processes necessary frames
+
+### Audio Processing
+- **Multiple Extraction Methods**: Uses librosa with moviepy fallback
+- **Format Flexibility**: Handles various audio codecs and formats
+- **Silent Audio Handling**: Generates silent audio for videos without audio tracks
+- **Normalization**: Automatically normalizes audio levels
+
 ## 📈 Performance Considerations
 
 ### Hardware Requirements
@@ -210,6 +259,7 @@ explanations = explainer.explain_prediction(
 - Reduce `max_frames` for faster processing
 - Disable explanations for batch processing
 - Use appropriate batch sizes based on GPU memory
+- Enable aspect ratio preservation for better visual quality
 
 ## 🐛 Troubleshooting
 
@@ -226,10 +276,22 @@ explanations = explainer.explain_prediction(
 3. **Video Processing Errors**
    - Verify video file format support
    - Check file permissions and paths
+   - Try different video formats if one fails
 
-4. **Dependency Issues**
+4. **Explainability Errors**
+   - The system automatically falls back to ultra-simple explainability
+   - Check logs for specific error messages
+   - Disable explanations if issues persist: `--no-explanations`
+
+5. **Dependency Issues**
    - Reinstall requirements: `pip install -r requirements.txt`
+   - Run `python fix_dependencies.py` for missing packages
    - Check Python version compatibility
+
+6. **Video Resolution Issues**
+   - The system automatically handles different resolutions
+   - Check logs for resizing information
+   - Adjust `preserve_aspect_ratio` setting if needed
 
 ### Debug Mode
 ```bash
@@ -251,7 +313,14 @@ python cli.py predict video.mp4
 #### `InferenceEngine`
 - `predict_video(video_path, generate_explanations, save_explanations, output_dir)`: Predict deepfake
 
-#### `VideoProcessor`
+#### `ImprovedVideoProcessor`
+- `process_video(video_path)`: Process video file with intelligent resizing
+- `_extract_frames_intelligent(video_path, video_props)`: Extract frames with smart sampling
+- `_extract_audio(video_path)`: Extract audio with fallback methods
+- `_calculate_resize_params(original_size)`: Calculate optimal resize parameters
+- `_resize_frame_intelligent(frame, resize_params)`: Apply intelligent resizing
+
+#### `VideoProcessor` (Legacy)
 - `process_video(video_path)`: Process video file
 - `_extract_frames(video_path)`: Extract video frames
 - `_extract_audio(video_path)`: Extract audio
@@ -288,12 +357,42 @@ This project is licensed under the MIT License - see the LICENSE file for detail
 - GradCAM++ and LIME explainability methods
 - Streamlit for web interface
 
+## 🧪 Testing and Utilities
+
+### Test Scripts
+- `test_final.py`: Complete application test
+- `debug_shapes.py`: Tensor shape debugging
+- `simple_test.py`: Quick functionality test
+- `test_explainability.py`: Explainability testing
+- `test_tensor_shapes.py`: Model tensor validation
+
+### Utility Scripts
+- `fix_dependencies.py`: Install missing dependencies
+- `demo.py`: Demonstration script
+- `setup_environment.py`: Environment setup
+
+### Running Tests
+```bash
+# Test complete application
+python test_final.py
+
+# Debug tensor shapes
+python debug_shapes.py
+
+# Quick functionality test
+python simple_test.py
+
+# Test explainability features
+python test_explainability.py
+```
+
 ## 📞 Support
 
 For questions, issues, or contributions:
 - Create an issue on GitHub
 - Check the troubleshooting section
 - Review the API documentation
+- Run test scripts to diagnose issues
 
 ---
 
